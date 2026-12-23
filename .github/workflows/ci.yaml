@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [master]
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,8 +36,20 @@ jobs:
       - name: Build application
         run: ./gradlew build -x test
 
-      - name: Build Docker image
-        run: docker build -t book-backend:latest .
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Docker Image
+        run: docker build -t ghcr.io/norkojj/books-r-us-backend:latest .
+
+      - name: Push Docker Image
+        if: github.event_name == 'push'
+        run: docker push ghcr.io/norkojj/books-r-us-backend:latest
 
     services:
       mysql:
@@ -46,7 +62,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h localhost -u root -prootpassword"
+          --health-cmd="mysqladmin ping -h localhost"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
